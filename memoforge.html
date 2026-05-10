@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MemoForge — AI-Powered Investor Memos</title>
+<meta name="description" content="Turn raw company data into polished investor memos in minutes, powered by Claude AI." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+/* ── Reset & tokens ─────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0c1117;--ink2:#1e2a35;--gold:#b8963e;--gold-lt:#d4af5a;
+  --cream:#faf8f4;--paper:#ffffff;--muted:#6b7280;--border:#e4dfd6;
+  --radius:10px;--shadow:0 2px 16px rgba(0,0,0,.07);
+  --f-serif:'Cormorant Garamond',Georgia,serif;
+  --f-sans:'DM Sans',system-ui,sans-serif;
+  --f-mono:'DM Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--f-sans);font-size:16px;line-height:1.65;color:var(--ink);background:var(--cream);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:var(--f-sans)}
+
+/* ── Layout ─────────────────────────────────────────── */
+.wrap{max-width:1080px;margin:0 auto;padding:0 32px}
+.card{background:var(--paper);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}
+
+/* ── Buttons ─────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 26px;border-radius:var(--radius);font-size:14px;font-weight:600;letter-spacing:.03em;border:none;transition:all .18s;white-space:nowrap;cursor:pointer}
+.btn-ink{background:var(--ink);color:#fff}.btn-ink:hover{background:var(--ink2);transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.btn-gold{background:var(--gold);color:#fff}.btn-gold:hover{background:var(--gold-lt);transform:translateY(-1px);box-shadow:0 4px 14px rgba(184,150,62,.35)}
+.btn-outline{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}.btn-outline:hover{background:var(--ink);color:#fff}
+.btn-ghost{background:transparent;color:var(--muted);border:1.5px solid var(--border)}.btn-ghost:hover{border-color:var(--ink);color:var(--ink)}
+.btn:disabled{opacity:.5;pointer-events:none}
+
+/* ── Nav ─────────────────────────────────────────────── */
+nav.top{background:var(--ink);border-bottom:2px solid var(--gold);position:sticky;top:0;z-index:100}
+nav.top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{font-family:var(--f-serif);font-size:22px;font-weight:700;color:#fff;letter-spacing:.02em}
+.logo span{color:var(--gold)}
+.nav-links{display:flex;align-items:center;gap:24px}
+.nav-links a{font-size:13px;color:#8899aa;transition:color .15s}.nav-links a:hover{color:#fff}
+
+/* ── Sections ─────────────────────────────────────────── */
+section{padding:88px 0}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);border:1px solid rgba(184,150,62,.3);border-radius:4px;padding:4px 10px;margin-bottom:18px}
+h1.hero{font-family:var(--f-serif);font-size:clamp(44px,6vw,70px);font-weight:700;line-height:1.08;color:#fff;letter-spacing:-.01em;margin-bottom:22px}
+h1.hero em{color:var(--gold);font-style:italic}
+h2.section-title{font-family:var(--f-serif);font-size:clamp(32px,4vw,48px);font-weight:700;line-height:1.12;color:var(--ink);margin-bottom:16px}
+
+/* ── Hero ────────────────────────────────────────────── */
+.hero-section{
+  background:linear-gradient(160deg,#0c1117 0%,#0f1d2a 60%,#12221a 100%);
+  padding:96px 0 112px;position:relative;overflow:hidden
+}
+.hero-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(184,150,62,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(184,150,62,.05) 1px,transparent 1px);
+  background-size:48px 48px}
+.hero-inner{display:flex;align-items:center;gap:60px;flex-wrap:wrap;position:relative;z-index:1}
+.hero-copy{flex:1 1 400px}
+.hero-cta{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:40px}
+.hero-trust{display:flex;gap:24px;flex-wrap:wrap}
+.hero-trust span{font-size:13px;color:#4a5568;display:flex;align-items:center;gap:6px}
+.hero-trust span::before{content:'✓';color:var(--gold)}
+
+/* ── Memo preview card ───────────────────────────────── */
+.preview-card{background:#fff;border:1px solid #e4dfd6;border-radius:12px;padding:28px 32px;box-shadow:0 20px 60px rgba(0,0,0,.14);max-width:420px;width:100%;flex:1 1 340px}
+.preview-bar{display:flex;align-items:center;gap:6px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid var(--gold)}
+.preview-dot{width:10px;height:10px;border-radius:50%}
+.preview-filename{font-family:var(--f-mono);font-size:11px;color:#aaa;margin-left:6px}
+.preview-title{font-family:var(--f-serif);font-size:20px;font-weight:700;margin-bottom:4px}
+.preview-meta{font-size:12px;color:#aaa;margin-bottom:24px}
+.preview-row{margin-bottom:14px}
+.preview-label{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.preview-line{height:8px;border-radius:4px;background:#e4dfd6}
+.preview-verdict{margin-top:20px;padding-top:16px;border-top:1px solid #e4dfd6;display:flex;justify-content:space-between;font-size:12px;color:#aaa}
+.preview-verdict strong{color:#22c55e}
+
+/* ── Features grid ───────────────────────────────────── */
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px;margin-top:56px}
+.feature-card{padding:28px;border:1px solid var(--border);border-radius:12px;background:#fff;transition:box-shadow .2s,transform .2s;cursor:default}
+.feature-card:hover{box-shadow:0 8px 28px rgba(0,0,0,.09);transform:translateY(-3px)}
+.feature-icon{width:44px;height:44px;border-radius:10px;background:rgba(184,150,62,.1);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--gold);margin-bottom:16px}
+.feature-card h3{font-family:var(--f-serif);font-size:19px;font-weight:700;margin-bottom:8px}
+.feature-card p{font-size:14px;color:var(--muted);line-height:1.65}
+
+/* ── How it works ────────────────────────────────────── */
+.steps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:60px}
+.step-box{text-align:center;padding:0 20px 32px}
+.step-num{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 22px;font-family:var(--f-mono);font-size:14px;font-weight:700}
+.step-num.first{background:var(--ink);border:3px solid var(--gold);color:var(--gold)}
+.step-num.rest{background:#f7f5f0;border:2px solid var(--border);color:#bbb}
+.step-box h3{font-family:var(--f-serif);font-size:18px;font-weight:700;margin-bottom:10px}
+.step-box p{font-size:14px;color:var(--muted);line-height:1.65}
+
+/* ── Sections list ───────────────────────────────────── */
+.two-col{display:flex;gap:60px;align-items:center;flex-wrap:wrap}
+.sections-list{border:1px solid var(--border);border-radius:12px;overflow:hidden;flex:1 1 320px}
+.sections-list-row{display:flex;align-items:center;gap:16px;padding:13px 22px;border-bottom:1px solid var(--border);font-size:14px;transition:background .15s}
+.sections-list-row:last-child{border-bottom:none}
+.sections-list-row:hover{background:#faf8f4}
+.sections-list-row .num{font-family:var(--f-mono);font-size:11px;color:var(--gold);width:24px;flex-shrink:0}
+.sections-list-row .verdict-badge{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#22c55e}
+
+/* ── CTA section ─────────────────────────────────────── */
+.cta-section{background:var(--ink);position:relative;overflow:hidden;text-align:center}
+.cta-glow{position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%,rgba(184,150,62,.1) 0%,transparent 70%);pointer-events:none}
+.cta-section h2{font-family:var(--f-serif);font-size:clamp(36px,5vw,58px);font-weight:700;color:#fff;line-height:1.1;margin-bottom:18px}
+.cta-section p{font-size:17px;color:#4a5568;margin-bottom:36px;max-width:400px;margin-left:auto;margin-right:auto}
+
+/* ── Builder page ─────────────────────────────────────── */
+#page-builder{display:none;padding:56px 0 80px;min-height:calc(100vh - 64px)}
+#page-landing{display:block}
+
+/* ── Steps indicator ─────────────────────────────────── */
+.step-indicator{display:flex;align-items:center;justify-content:center;gap:0;margin-bottom:40px}
+.si-item{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.si-dot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;transition:all .2s}
+.si-dot.done{background:var(--gold);color:#fff}
+.si-dot.active{background:var(--ink);color:#fff}
+.si-dot.idle{background:#e0dbd0;color:#bbb}
+.si-label.done{color:var(--gold)}
+.si-label.active{color:var(--ink)}
+.si-label.idle{color:#ccc}
+.si-line{width:44px;height:2px;background:#e0dbd0;margin:0 8px}
+
+/* ── Builder card ────────────────────────────────────── */
+.builder-card{padding:44px 52px}
+
+/* ── Form ────────────────────────────────────────────── */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+.field{margin-bottom:22px}
+.field.wide{grid-column:1/-1}
+.field label{display:block;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.field label .req{color:var(--gold)}
+.field input,.field textarea,.field select{
+  width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:var(--radius);
+  font-family:var(--f-sans);font-size:14px;color:var(--ink);background:var(--cream);
+  outline:none;transition:border-color .15s,box-shadow .15s
+}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,150,62,.12)}
+.field input.err,.field textarea.err{border-color:#dc2626}
+.field textarea{resize:vertical;min-height:88px;line-height:1.6}
+.field select{appearance:none;cursor:pointer}
+.field .err-msg{font-size:12px;color:#dc2626;margin-top:5px}
+.select-wrap{position:relative}
+.select-wrap::after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;font-size:12px}
+
+/* ── Review ──────────────────────────────────────────── */
+.alert{border-radius:10px;padding:16px 20px;margin-bottom:24px;font-size:13px;line-height:1.7}
+.alert.warn{background:#fffbf0;border:1.5px solid #e8d080;color:#7a5a00}
+.alert.ok{background:#f0faf5;border:1.5px solid #90d4aa;color:#1a5e35}
+.alert-title{font-weight:700;font-size:14px;margin-bottom:6px}
+.summary-table{border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:28px}
+.summary-row{display:flex;gap:20px;padding:10px 18px;font-size:13px;align-items:flex-start}
+.summary-row:nth-child(odd){background:#fdfcfa}
+.summary-row:nth-child(even){background:#fff}
+.summary-row .key{width:160px;flex-shrink:0;font-weight:600;color:var(--muted)}
+.summary-row .val{color:var(--ink);line-height:1.5}
+.summary-row .val.empty{color:#ccc;font-style:italic}
+
+/* ── Generate ────────────────────────────────────────── */
+.gen-box{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:48px 0;text-align:center}
+.spinner{width:56px;height:56px;border:3px solid #e4dfd6;border-top:3px solid var(--gold);border-radius:50%;animation:spin .9s linear infinite;margin:0 auto}
+.gen-title{font-family:var(--f-serif);font-size:26px;font-weight:700;margin-bottom:8px}
+.gen-sub{font-size:14px;color:var(--muted)}
+.gen-sections{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.gen-section-item{font-size:12px;color:var(--gold);opacity:0;animation:fadeUp .5s ease forwards;display:flex;align-items:center;gap:8px;justify-content:center}
+.gen-section-num{width:18px;height:18px;border:1.5px solid var(--gold);border-radius:50%;font-size:9px;display:flex;align-items:center;justify-content:center}
+.error-box{background:#fff5f5;border:1px solid #fca5a5;border-radius:8px;padding:12px 18px;font-family:var(--f-mono);font-size:13px;color:#dc2626;max-width:460px;margin-bottom:20px}
+
+/* ── Memo output ─────────────────────────────────────── */
+.memo-wrap{background:#fff;border:1px solid var(--border);border-radius:12px;padding:40px 48px;position:relative}
+.memo-edit-hint{position:absolute;top:14px;right:18px;font-size:11px;color:#ddd;display:flex;align-items:center;gap:4px}
+.memo-body{font-family:var(--f-sans);font-size:15px;line-height:1.8;color:var(--ink);outline:none;min-height:400px}
+.memo-body h2{font-family:var(--f-serif);font-size:20px;font-weight:700;color:var(--ink);border-bottom:2px solid var(--gold);padding-bottom:6px;margin:36px 0 14px}
+.memo-body h2:first-child{margin-top:0}
+.memo-body p{margin-bottom:10px}
+.missing-tag{background:#fff3cd;color:#7a5c00;font-family:var(--f-mono);font-size:12px;padding:2px 7px;border-radius:4px;font-weight:500}
+.toolbar{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;align-items:center}
+.toolbar-status{margin-left:auto;font-size:12px;color:#ccc;display:flex;align-items:center;gap:6px}
+.toolbar-status::before{content:'●';color:#22c55e}
+
+/* ── Key input modal ─────────────────────────────────── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:16px;padding:36px 40px;max-width:440px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal h2{font-family:var(--f-serif);font-size:26px;font-weight:700;margin-bottom:8px}
+.modal p{font-size:14px;color:var(--muted);margin-bottom:20px;line-height:1.6}
+.modal input{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:var(--radius);font-family:var(--f-mono);font-size:13px;outline:none;margin-bottom:6px}
+.modal input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,150,62,.12)}
+.modal-note{font-size:12px;color:#aaa;margin-bottom:20px;line-height:1.5}
+.modal-actions{display:flex;gap:10px}
+
+/* ── Footer ──────────────────────────────────────────── */
+footer{background:var(--ink);border-top:1px solid #1e2a35;padding:36px 0}
+footer .wrap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.footer-logo{font-family:var(--f-serif);font-size:18px;font-weight:700;color:#fff}
+.footer-logo span{color:var(--gold)}
+.footer-links{display:flex;gap:24px}
+.footer-links a{font-size:13px;color:#4a5568;transition:color .15s}.footer-links a:hover{color:#9aa5b4}
+footer p{font-size:12px;color:#2d3748}
+
+/* ── Animations ──────────────────────────────────────── */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{opacity:0;animation:fadeUp .6s ease forwards}
+.d1{animation-delay:.1s}.d2{animation-delay:.22s}.d3{animation-delay:.34s}.d4{animation-delay:.46s}
+
+@media(max-width:640px){
+  .wrap{padding:0 18px}
+  .builder-card{padding:28px 22px}
+  .form-grid{grid-template-columns:1fr}
+  .field.wide{grid-column:auto}
+  .memo-wrap{padding:24px 20px}
+  .si-label{display:none}
+  .si-line{width:20px}
+}
+</style>
+</head>
+<body>
+
+<!-- ── Nav ──────────────────────────────────────────────── -->
+<nav class="top">
+  <div class="wrap">
+    <a href="#" class="logo" onclick="showPage('landing')">Memo<span>Forge</span></a>
+    <div class="nav-links">
+      <a href="#how-it-works" onclick="showPage('landing')">How it works</a>
+      <a href="#" onclick="showBuilder()" class="btn btn-gold" style="padding:9px 20px;font-size:13px">Build a Memo →</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════════════
+     LANDING PAGE
+════════════════════════════════════════════════════════ -->
+<div id="page-landing">
+
+  <!-- Hero -->
+  <section class="hero-section">
+    <div class="hero-grid"></div>
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <div class="tag fade-up">AI-Powered · Institutional Grade</div>
+        <h1 class="hero fade-up d1">Turn raw data into a<br><em>polished investor memo</em><br>in minutes.</h1>
+        <p class="fade-up d2" style="font-size:17px;color:#7a8fa0;line-height:1.7;margin-bottom:36px;max-width:440px">
+          MemoForge uses Claude to generate structured, fact-faithful investor memos from your company data — no hallucinations, no filler, no templates to fight.
+        </p>
+        <div class="hero-cta fade-up d3">
+          <button class="btn btn-gold" style="font-size:15px;padding:14px 32px" onclick="showBuilder()">Build your memo →</button>
+          <a href="#how-it-works" class="btn" style="font-size:15px;padding:14px 28px;background:transparent;color:#7a8fa0;border:1.5px solid #2d3748">See how it works</a>
+        </div>
+        <div class="hero-trust fade-up d4">
+          <span>No facts invented</span>
+          <span>10-section output</span>
+          <span>Editable &amp; exportable</span>
+        </div>
+      </div>
+
+      <!-- Preview card -->
+      <div class="preview-card fade-up d3">
+        <div class="preview-bar">
+          <div class="preview-dot" style="background:#ffc107"></div>
+          <div class="preview-dot" style="background:#28a745"></div>
+          <div class="preview-dot" style="background:#007bff"></div>
+          <span class="preview-filename">acme-corp-memo.pdf</span>
+        </div>
+        <div class="preview-title">Acme Corp — Investor Memo</div>
+        <div class="preview-meta">Series A · FinTech · $5M raise · San Francisco</div>
+        <div id="preview-sections"></div>
+        <div class="preview-verdict"><span>Generated by MemoForge</span><strong>Conditional Invest ✦</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section style="background:var(--cream)">
+    <div class="wrap">
+      <div style="text-align:center">
+        <div class="tag">Features</div>
+        <h2 class="section-title">Built for founders, investors,<br>and corp-dev teams.</h2>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card"><div class="feature-icon">◈</div><h3>Structured, not hallucinated</h3><p>Claude only uses the information you provide. Missing fields are flagged as [MISSING] — never invented.</p></div>
+        <div class="feature-card"><div class="feature-icon">⊞</div><h3>16-field input form</h3><p>Cover company basics, problem/solution, market, traction, team, financials, risks, and more.</p></div>
+        <div class="feature-card"><div class="feature-icon">✦</div><h3>10-section memo output</h3><p>Executive Summary through Recommendation — formatted to institutional VC standards.</p></div>
+        <div class="feature-card"><div class="feature-icon">✎</div><h3>Inline editing</h3><p>Every word of the generated memo is editable before you export. Adjust tone, fix numbers, add context.</p></div>
+        <div class="feature-card"><div class="feature-icon">⇩</div><h3>PDF &amp; text export</h3><p>One click to a download-ready PDF or plain-text file. Ready for your IC deck or deal tracker.</p></div>
+        <div class="feature-card"><div class="feature-icon">⚑</div><h3>Pre-flight review</h3><p>Before generating, a review step surfaces thin or missing inputs so you can strengthen the memo.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how-it-works" style="background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+    <div class="wrap">
+      <div style="text-align:center">
+        <div class="tag">Process</div>
+        <h2 class="section-title">From brief to boardroom in 4 steps.</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-box"><div class="step-num first">01</div><h3>Enter company data</h3><p>Fill in up to 16 fields — from company name and stage to team backgrounds and financials.</p></div>
+        <div class="step-box"><div class="step-num rest">02</div><h3>Review your inputs</h3><p>MemoForge flags weak or missing fields before generation. No surprises in your output.</p></div>
+        <div class="step-box"><div class="step-num rest">03</div><h3>Generate in seconds</h3><p>Claude writes a structured 10-section memo using only the facts you provided.</p></div>
+        <div class="step-box"><div class="step-num rest">04</div><h3>Edit and export</h3><p>Click any text to edit inline. Export to PDF or plain text when you're done.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sections list -->
+  <section style="background:var(--cream)">
+    <div class="wrap two-col">
+      <div style="flex:1 1 320px">
+        <div class="tag">Output</div>
+        <h2 class="section-title">Ten sections.<br>Zero hallucinations.</h2>
+        <p style="font-size:15px;color:var(--muted);line-height:1.7;margin-bottom:28px">
+          Every memo follows a rigorous VC-standard structure. Claude marks anything you didn't provide as <code style="background:#fff3cd;padding:1px 6px;border-radius:3px;font-size:12px">[MISSING]</code> rather than making something up.
+        </p>
+        <button class="btn btn-ink" onclick="showBuilder()">Start building →</button>
+      </div>
+      <div class="sections-list" style="flex:1 1 320px">
+        <div class="sections-list-row"><span class="num">01</span><span style="color:var(--muted)">Executive Summary</span></div>
+        <div class="sections-list-row"><span class="num">02</span><span style="color:var(--muted)">Problem</span></div>
+        <div class="sections-list-row"><span class="num">03</span><span style="color:var(--muted)">Solution</span></div>
+        <div class="sections-list-row"><span class="num">04</span><span style="color:var(--muted)">Market Opportunity</span></div>
+        <div class="sections-list-row"><span class="num">05</span><span style="color:var(--muted)">Traction</span></div>
+        <div class="sections-list-row"><span class="num">06</span><span style="color:var(--muted)">Business Model</span></div>
+        <div class="sections-list-row"><span class="num">07</span><span style="color:var(--muted)">Team</span></div>
+        <div class="sections-list-row"><span class="num">08</span><span style="color:var(--muted)">Competitive Landscape</span></div>
+        <div class="sections-list-row"><span class="num">09</span><span style="color:var(--muted)">Risks</span></div>
+        <div class="sections-list-row"><span class="num">10</span><span style="font-weight:700">Recommendation</span><span class="verdict-badge">Verdict</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-section">
+    <div class="cta-glow"></div>
+    <div class="wrap" style="position:relative;z-index:1">
+      <div class="tag">Get started</div>
+      <h2>Your next deal memo<br>starts here.</h2>
+      <p>No account required. No templates to fight. Just your data and a polished memo in minutes.</p>
+      <button class="btn btn-gold" style="font-size:16px;padding:16px 40px" onclick="showBuilder()">Build a memo for free →</button>
+    </div>
+  </section>
+
+</div><!-- /page-landing -->
+
+<!-- ══════════════════════════════════════════════════════
+     BUILDER PAGE
+════════════════════════════════════════════════════════ -->
+<div id="page-builder">
+  <div class="wrap" style="max-width:860px">
+
+    <!-- Step indicator -->
+    <div class="step-indicator" id="step-indicator"></div>
+
+    <!-- Card -->
+    <div class="card builder-card" id="builder-card">
+      <!-- content injected by JS -->
+    </div>
+
+  </div>
+</div>
+
+<!-- ── API Key Modal ───────────────────────────────────── -->
+<div class="modal-bg" id="key-modal">
+  <div class="modal">
+    <h2>Enter your API Key</h2>
+    <p>MemoForge calls the Anthropic API directly from your browser. Your key is stored only in this tab — never sent anywhere else.</p>
+    <input type="password" id="key-input" placeholder="sk-ant-..." autocomplete="off" />
+    <p class="modal-note">Get a key at <a href="https://console.anthropic.com" target="_blank" style="color:var(--gold)">console.anthropic.com</a>. It's stored in sessionStorage and cleared when you close the tab.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeKeyModal()">Cancel</button>
+      <button class="btn btn-gold" onclick="saveKey()">Save &amp; Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Footer ──────────────────────────────────────────── -->
+<footer>
+  <div class="wrap">
+    <div class="footer-logo">Memo<span>Forge</span></div>
+    <div class="footer-links">
+      <a href="#" onclick="showPage('landing')">Home</a>
+      <a href="#" onclick="showBuilder()">Builder</a>
+    </div>
+    <p>© 2025 MemoForge · No facts invented — ever.</p>
+  </div>
+</footer>
+
+<script>
+// ── Constants ─────────────────────────────────────────────────────────────────
+const FIELDS = [
+  {id:'companyName',  label:'Company Name',         type:'text',    placeholder:'e.g. Acme Corp',                          required:true },
+  {id:'sector',       label:'Sector / Industry',    type:'text',    placeholder:'e.g. FinTech, HealthTech',                required:true },
+  {id:'stage',        label:'Stage',                type:'select',  options:['Pre-seed','Seed','Series A','Series B','Series C+','Growth'], required:true },
+  {id:'geography',    label:'Geography',            type:'text',    placeholder:'e.g. USA, Europe, Global',                required:false},
+  {id:'roundSize',    label:'Round Size / Ask',     type:'text',    placeholder:'e.g. $3M SAFE',                           required:false},
+  {id:'valuation',    label:'Valuation / Cap',      type:'text',    placeholder:'e.g. $15M post-money',                   required:false},
+  {id:'problem',      label:'Problem',              type:'textarea',placeholder:'What painful problem are they solving?',  required:true },
+  {id:'solution',     label:'Solution',             type:'textarea',placeholder:'How do they solve it uniquely?',          required:true },
+  {id:'market',       label:'Market Opportunity',   type:'textarea',placeholder:'TAM/SAM/SOM, growth rate, why now?',      required:false},
+  {id:'traction',     label:'Traction',             type:'textarea',placeholder:'Revenue, users, growth %, milestones…',  required:false},
+  {id:'businessModel',label:'Business Model',       type:'textarea',placeholder:'How do they make money? Unit economics?', required:false},
+  {id:'team',         label:'Team',                 type:'textarea',placeholder:'Founders & key hires, why them?',        required:false},
+  {id:'competitive',  label:'Competitive Landscape',type:'textarea',placeholder:'Key competitors & differentiators',      required:false},
+  {id:'financials',   label:'Financials',           type:'textarea',placeholder:'ARR, burn, runway, projections…',        required:false},
+  {id:'risks',        label:'Risks',                type:'textarea',placeholder:'Key risks & mitigants',                  required:false},
+  {id:'notes',        label:'Additional Notes',     type:'textarea',placeholder:'Anything else Claude should know',       required:false},
+]
+
+const REQUIRED = ['companyName','sector','stage','problem','solution']
+const STEP_LABELS = ['Input','Review','Generate','Export']
+
+const SYSTEM_PROMPT = `You are an expert venture capital analyst with 20 years of experience writing institutional-grade investor memos for top-tier VC firms. Your memos are precise, rigorous, and help investors make confident decisions.
+
+RULES — follow without exception:
+1. Never invent, extrapolate, or assume facts. Use only information explicitly provided.
+2. If a field is missing or insufficient, write exactly: [MISSING: <field name>] in that section.
+3. Use the exact section headers below, prefixed with ##.
+4. Write crisp, professional prose. Use bullets sparingly.
+5. Recommendation must give a clear verdict: Invest / Pass / Conditional — based only on evidence provided.
+6. Keep total length 800–1200 words unless data warrants more.
+7. Neutral, analytical tone. No hype or editorializing.
+
+OUTPUT FORMAT:
+## Executive Summary
+## Problem
+## Solution
+## Market Opportunity
+## Traction
+## Business Model
+## Team
+## Competitive Landscape
+## Risks
+## Recommendation`
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentStep = 0
+let formData = Object.fromEntries(FIELDS.map(f => [f.id, '']))
+let errors = {}
+let warnings = []
+let memo = ''
+
+// ── Page routing ──────────────────────────────────────────────────────────────
+function showPage(page) {
+  document.getElementById('page-landing').style.display = page === 'landing' ? 'block' : 'none'
+  document.getElementById('page-builder').style.display = page === 'builder' ? 'block' : 'none'
+  window.scrollTo(0, 0)
+}
+
+function showBuilder() {
+  const key = sessionStorage.getItem('anthropic_key')
+  if (!key) { openKeyModal(); return }
+  showPage('builder')
+  currentStep = 0
+  renderBuilder()
+}
+
+// ── API Key modal ─────────────────────────────────────────────────────────────
+function openKeyModal() {
+  document.getElementById('key-modal').classList.add('open')
+  setTimeout(() => document.getElementById('key-input').focus(), 100)
+}
+function closeKeyModal() {
+  document.getElementById('key-modal').classList.remove('open')
+}
+function saveKey() {
+  const val = document.getElementById('key-input').value.trim()
+  if (!val.startsWith('sk-')) {
+    alert('Please enter a valid Anthropic API key starting with sk-')
+    return
+  }
+  sessionStorage.setItem('anthropic_key', val)
+  closeKeyModal()
+  showPage('builder')
+  currentStep = 0
+  renderBuilder()
+}
+document.getElementById('key-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveKey()
+})
+
+// ── Builder render ────────────────────────────────────────────────────────────
+function renderBuilder() {
+  renderStepIndicator()
+  const card = document.getElementById('builder-card')
+  if (currentStep === 0) card.innerHTML = renderFormStep()
+  if (currentStep === 1) card.innerHTML = renderReviewStep()
+  if (currentStep === 2) card.innerHTML = renderGenerateStep()
+  if (currentStep === 3) card.innerHTML = renderMemoStep()
+  attachStepListeners()
+}
+
+function renderStepIndicator() {
+  const el = document.getElementById('step-indicator')
+  el.innerHTML = STEP_LABELS.map((label, i) => {
+    const state = i < currentStep ? 'done' : i === currentStep ? 'active' : 'idle'
+    const dot = state === 'done' ? '✓' : i + 1
+    const line = i < STEP_LABELS.length - 1 ? '<div class="si-line"></div>' : ''
+    return `<div class="si-item">
+      <div class="si-dot ${state}">${dot}</div>
+      <span class="si-label ${state}">${label}</span>
+    </div>${line}`
+  }).join('')
+}
+
+// ── Step 0: Form ──────────────────────────────────────────────────────────────
+function renderFormStep() {
+  const fields = FIELDS.map(f => {
+    const wide = f.type === 'textarea' ? 'wide' : ''
+    const err  = errors[f.id] ? ' err' : ''
+    const errMsg = errors[f.id] ? `<div class="err-msg">${errors[f.id]}</div>` : ''
+    const req  = f.required ? '<span class="req"> ★</span>' : ''
+
+    let input
+    if (f.type === 'select') {
+      const opts = f.options.map(o => `<option value="${o}" ${formData[f.id]===o?'selected':''}>${o}</option>`).join('')
+      input = `<div class="select-wrap"><select id="f_${f.id}" onchange="setField('${f.id}',this.value)"><option value="">Select…</option>${opts}</select></div>`
+    } else if (f.type === 'textarea') {
+      input = `<textarea id="f_${f.id}" class="${err}" placeholder="${f.placeholder}" oninput="setField('${f.id}',this.value)" rows="3">${formData[f.id]}</textarea>`
+    } else {
+      input = `<input id="f_${f.id}" type="text" class="${err}" placeholder="${f.placeholder}" value="${escHtml(formData[f.id])}" oninput="setField('${f.id}',this.value)" />`
+    }
+    return `<div class="field ${wide}"><label for="f_${f.id}">${f.label}${req}</label>${input}${errMsg}</div>`
+  }).join('')
+
+  return `
+    <div style="margin-bottom:32px">
+      <h1 style="font-family:var(--f-serif);font-size:32px;font-weight:700;margin-bottom:8px">Company Information</h1>
+      <p style="font-size:15px;color:var(--muted);line-height:1.6">Fill in what you know. Fields marked <span style="color:var(--gold)">★</span> are required. Missing optional fields will be flagged in the memo — never invented.</p>
+    </div>
+    <div class="form-grid">${fields}</div>
+    <div style="display:flex;justify-content:flex-end;padding-top:24px;border-top:1px solid var(--border);margin-top:8px">
+      <button class="btn btn-ink" id="btn-to-review">Review inputs →</button>
+    </div>`
+}
+
+function setField(id, val) {
+  formData[id] = val
+  if (errors[id] && val.trim()) {
+    delete errors[id]
+    const el = document.getElementById('f_' + id)
+    if (el) { el.classList.remove('err'); const em = el.parentElement.querySelector('.err-msg'); if(em) em.remove() }
+  }
+}
+
+// ── Step 1: Review ────────────────────────────────────────────────────────────
+function renderReviewStep() {
+  const missing = warnings.filter(w => w.type === 'missing')
+  const thin    = warnings.filter(w => w.type === 'thin')
+  const allGood = warnings.length === 0
+
+  let banner
+  if (allGood) {
+    banner = `<div class="alert ok"><div class="alert-title">✓ All fields complete</div>Your memo will be comprehensive. Ready to generate.</div>`
+  } else {
+    const missingHtml = missing.length ? `
+      <div style="margin-bottom:${thin.length?10:0}px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin-bottom:5px">Not provided — will appear as [MISSING]</div>
+        ${missing.map(w=>`<div>· ${w.label}</div>`).join('')}
+      </div>` : ''
+    const thinHtml = thin.length ? `
+      <div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin-bottom:5px">Very brief — consider expanding</div>
+        ${thin.map(w=>`<div>· ${w.label}</div>`).join('')}
+      </div>` : ''
+    banner = `<div class="alert warn"><div class="alert-title">⚠ ${warnings.length} input${warnings.length>1?'s':''} may affect memo quality</div>${missingHtml}${thinHtml}<div style="font-size:12px;color:#aaa;margin-top:10px">You can go back to fill gaps, or proceed and Claude will flag them clearly.</div></div>`
+  }
+
+  const rows = FIELDS.map((f,i) => {
+    const val = formData[f.id]?.trim()
+    return `<div class="summary-row">
+      <span class="key">${f.label}</span>
+      <span class="val ${val?'':'empty'}">${val ? escHtml(val) : 'Not provided'}</span>
+    </div>`
+  }).join('')
+
+  return `
+    <div style="margin-bottom:28px">
+      <h1 style="font-family:var(--f-serif);font-size:32px;font-weight:700;margin-bottom:8px">Review Before Generating</h1>
+      <p style="font-size:15px;color:var(--muted)">Claude will only use what you've provided. Gaps appear as <code style="background:#fff3cd;padding:1px 6px;border-radius:3px;font-size:12px">[MISSING]</code> — never fabricated.</p>
+    </div>
+    ${banner}
+    <div class="summary-table">${rows}</div>
+    <div style="display:flex;gap:12px">
+      <button class="btn btn-ghost" id="btn-back-form">← Back</button>
+      <button class="btn btn-gold" id="btn-generate">Generate Memo ✦</button>
+    </div>`
+}
+
+// ── Step 2: Generating ────────────────────────────────────────────────────────
+function renderGenerateStep(err) {
+  if (err) return `
+    <div class="gen-box">
+      <div style="font-size:36px">⚠</div>
+      <div>
+        <div class="gen-title">Generation failed</div>
+        <div class="error-box">${escHtml(err)}</div>
+      </div>
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-ghost" id="btn-back-review">← Back</button>
+        <button class="btn btn-gold" id="btn-retry">Retry ↺</button>
+      </div>
+    </div>`
+
+  const sectionNames = ['Executive Summary','Problem & Solution','Market & Traction','Team & Financials','Recommendation']
+  const sectionItems = sectionNames.map((s,i) => `
+    <div class="gen-section-item" style="animation-delay:${0.5+i*.35}s">
+      <div class="gen-section-num">${i+1}</div>${s}
+    </div>`).join('')
+
+  return `
+    <div class="gen-box">
+      <div class="spinner"></div>
+      <div>
+        <div class="gen-title">Crafting your memo…</div>
+        <div class="gen-sub">Claude is analysing your inputs and structuring the memo.<br>This usually takes 10–20 seconds.</div>
+      </div>
+      <div class="gen-sections">${sectionItems}</div>
+    </div>`
+}
+
+// ── Step 3: Memo ──────────────────────────────────────────────────────────────
+function renderMemoStep() {
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1 style="font-family:var(--f-serif);font-size:28px;font-weight:700;margin-bottom:4px">${escHtml(formData.companyName||'Company')} — Investor Memo</h1>
+        <p style="font-size:13px;color:var(--muted)">Click anywhere in the memo to edit. Export when ready.</p>
+      </div>
+      <button class="btn btn-ghost" style="font-size:13px;padding:9px 16px" id="btn-new-memo">← New Memo</button>
+    </div>
+    <div class="memo-wrap">
+      <div class="memo-edit-hint">✎ click to edit</div>
+      <div class="memo-body" contenteditable="true" id="memo-content">${renderMemoHtml(memo)}</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn btn-gold" id="btn-pdf">↓ Export PDF</button>
+      <button class="btn btn-outline" id="btn-txt">↓ Export .txt</button>
+      <button class="btn btn-ghost" style="font-size:13px" id="btn-regen">↺ Regenerate</button>
+      <span class="toolbar-status">Generated by Claude · No facts invented</span>
+    </div>`
+}
+
+function renderMemoHtml(raw) {
+  let html = ''
+  raw.split('\n').forEach(line => {
+    if (line.startsWith('## ')) {
+      html += `<h2>${escHtml(line.slice(3).trim())}</h2>`
+    } else if (line.trim() === '') {
+      html += '<br>'
+    } else {
+      const hl = line.replace(/\[MISSING:[^\]]+\]/g, m => `<span class="missing-tag">${escHtml(m)}</span>`)
+      html += `<p>${hl}</p>`
+    }
+  })
+  return html
+}
+
+// ── Event wiring ──────────────────────────────────────────────────────────────
+function attachStepListeners() {
+  on('btn-to-review',  handleToReview)
+  on('btn-back-form',  () => { currentStep = 0; renderBuilder() })
+  on('btn-generate',   handleGenerate)
+  on('btn-back-review',() => { currentStep = 1; renderBuilder() })
+  on('btn-retry',      handleGenerate)
+  on('btn-new-memo',   () => { formData = Object.fromEntries(FIELDS.map(f=>[f.id,''])); errors={}; warnings=[]; memo=''; currentStep=0; renderBuilder() })
+  on('btn-pdf',        exportPDF)
+  on('btn-txt',        exportTxt)
+  on('btn-regen',      handleGenerate)
+}
+
+function on(id, fn) {
+  const el = document.getElementById(id)
+  if (el) el.addEventListener('click', fn)
+}
+
+function handleToReview() {
+  errors = {}
+  REQUIRED.forEach(id => { if (!formData[id]?.trim()) errors[id] = 'Required' })
+  if (Object.keys(errors).length) { renderBuilder(); return }
+  warnings = buildWarnings()
+  currentStep = 1
+  renderBuilder()
+}
+
+function buildWarnings() {
+  const w = []
+  FIELDS.forEach(f => {
+    const val = formData[f.id]?.trim() || ''
+    if (!f.required && !val) w.push({id:f.id, label:f.label, type:'missing'})
+    else if (val && val.split(/\s+/).length < 5) w.push({id:f.id, label:f.label, type:'thin'})
+  })
+  return w
+}
+
+async function handleGenerate() {
+  currentStep = 2
+  renderBuilder()
+
+  const apiKey = sessionStorage.getItem('anthropic_key')
+  if (!apiKey) { openKeyModal(); return }
+
+  const userPrompt = FIELDS.map(f => `${f.label}: ${formData[f.id]?.trim()||'[Not provided]'}`).join('\n')
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2000,
+        system: SYSTEM_PROMPT,
+        messages: [{role:'user', content:`Please write an investor memo for the following company:\n\n${userPrompt}\n\nDo not invent any facts. Mark missing information with [MISSING: field name].`}]
+      })
+    })
+
+    const data = await res.json()
+    if (!res.ok) throw new Error(data?.error?.message || `API error ${res.status}`)
+    const text = data.content?.find(b => b.type === 'text')?.text || ''
+    if (!text) throw new Error('Empty response from Claude')
+    memo = text
+    currentStep = 3
+    renderBuilder()
+  } catch(e) {
+    document.getElementById('builder-card').innerHTML = renderGenerateStep(e.message)
+    attachStepListeners()
+  }
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+async function exportPDF() {
+  const btn = document.getElementById('btn-pdf')
+  btn.textContent = 'Generating…'; btn.disabled = true
+  try {
+    const [jsPDFMod, h2cMod] = await Promise.all([
+      import('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'),
+      import('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),
+    ])
+    const { jsPDF } = jsPDFMod
+    const html2canvas = h2cMod.default
+    const node = document.getElementById('memo-content')
+    const canvas = await html2canvas(node, {scale:2, backgroundColor:'#ffffff', logging:false})
+    const pdf = new jsPDF({orientation:'portrait', unit:'mm', format:'a4'})
+    const pw = pdf.internal.pageSize.getWidth()
+    const ph = pdf.internal.pageSize.getHeight()
+    const m = 14, imgW = pw - m*2
+    const imgH = canvas.height * imgW / canvas.width
+    const imgData = canvas.toDataURL('image/png')
+    let srcY = 0, y = m, rem = imgH
+    while (rem > 0) {
+      const sliceH = Math.min(ph - m*2, rem)
+      const sc = document.createElement('canvas')
+      const ratio = canvas.width / imgW
+      sc.width = canvas.width; sc.height = sliceH * ratio
+      sc.getContext('2d').drawImage(canvas, 0, srcY*ratio, canvas.width, sliceH*ratio, 0, 0, canvas.width, sliceH*ratio)
+      pdf.addImage(sc.toDataURL('image/png'), 'PNG', m, y, imgW, sliceH)
+      rem -= sliceH; srcY += sliceH
+      if (rem > 0) { pdf.addPage(); y = m }
+    }
+    pdf.save(`${formData.companyName||'memo'}-investor-memo.pdf`)
+  } catch(e) {
+    alert('PDF export failed: ' + e.message)
+  } finally {
+    btn.textContent = '↓ Export PDF'; btn.disabled = false
+  }
+}
+
+function exportTxt() {
+  const text = document.getElementById('memo-content')?.innerText || memo
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([text], {type:'text/plain'}))
+  a.download = `${formData.companyName||'memo'}-investor-memo.txt`
+  a.click()
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+}
+
+// ── Landing preview animation ─────────────────────────────────────────────────
+;(function initPreview() {
+  const sections = ['Executive Summary','Problem','Solution','Market Opportunity','Traction','Business Model']
+  const widths   = [95, 80, 88, 70, 62, 78]
+  const container = document.getElementById('preview-sections')
+  if (!container) return
+  container.innerHTML = sections.map((s,i) => `
+    <div class="preview-row">
+      <div class="preview-label">${s}</div>
+      <div class="preview-line" style="width:${widths[i]}%"></div>
+      ${i===0?'<div class="preview-line" style="width:60%;margin-top:5px"></div>':''}
+    </div>`).join('')
+})()
+</script>
+</body>
+</html>
